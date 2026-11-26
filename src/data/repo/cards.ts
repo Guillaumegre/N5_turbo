@@ -227,6 +227,16 @@ export function answerCount(db: Db, cardId: string): number {
   );
 }
 
+/** Ids of the cards answered since `since` (undone answers excluded), practice included. */
+export function cardsAnsweredSince(db: Db, since: number): string[] {
+  return db
+    .selectDistinct({ id: revlog.cardId })
+    .from(revlog)
+    .where(and(eq(revlog.deleted, 0), gte(revlog.reviewedAt, since)))
+    .all()
+    .map((r) => r.id);
+}
+
 /** When the first real answer was given (undone answers and practice excluded), or null. */
 export function firstAnswerAt(db: Db): number | null {
   return db.get<{ t: number | null }>(sql`SELECT MIN(reviewed_at) AS t FROM revlog WHERE deleted = 0 AND kind = 'review'`)?.t ?? null;

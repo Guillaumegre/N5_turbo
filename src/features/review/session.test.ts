@@ -5,6 +5,7 @@ import { DEFAULT_CONFIG, MINUTE, type CardStatus, type Rating } from '@/domain/s
 import {
   applyAnswer,
   applyUndo,
+  cardToShow,
   createCustomSession,
   createSession,
   interleave,
@@ -110,5 +111,18 @@ describe('custom session with practice cards', () => {
     expect(nextCard(s, NOW)).toBeNull();
     s = applyUndo(s);
     expect(nextCard(s, NOW)?.id).toBe('p');
+  });
+});
+
+describe('card on screen', () => {
+  it('stays until answered, even when a learning card becomes due', () => {
+    // a is answered Again (back in 1 minute); b is then on screen for 2 minutes.
+    let s = createSession({ learning: [], review: [], fresh: [card('a'), card('b'), card('c')] });
+    s = answer(s, 1, NOW);
+    const later = NOW + 2 * MINUTE;
+    expect(nextCard(s, later)?.id).toBe('a');
+    expect(cardToShow(s, later, 'b')?.id).toBe('b');
+    // Once b is answered (or gone), the due learning card comes first.
+    expect(cardToShow(s, later, 'gone')?.id).toBe('a');
   });
 });

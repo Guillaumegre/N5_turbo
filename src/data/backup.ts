@@ -5,7 +5,7 @@
  * Words are identified by their stable ids, so a backup made with an older word list still
  * imports: cards unknown to this version are skipped, cards missing from the backup start new.
  */
-import { sql } from 'drizzle-orm';
+import { notInArray, sql } from 'drizzle-orm';
 
 import type { Scheduler } from '@/domain/srs/scheduler';
 
@@ -33,8 +33,11 @@ export type Backup = {
 
 export class BackupError extends Error {}
 
-/** The premium flag stays on the phone (a backup file must not unlock premium). */
-const LOCAL_ONLY = 'premium';
+/**
+ * Kept on the phone: the premium flag (a backup file must not unlock premium) and the session
+ * in progress (it belongs to this phone's progress).
+ */
+const LOCAL_ONLY = ['premium', 'savedSession'];
 
 export function exportBackup(db: Db, now: number): Backup {
   return {
@@ -43,7 +46,7 @@ export function exportBackup(db: Db, now: number): Backup {
     exportedAt: now,
     cards: db.select().from(cards).where(sql`${cards.status} != 'new'`).all(),
     revlog: db.select().from(revlog).all(),
-    settings: db.select().from(settings).where(sql`${settings.key} != ${LOCAL_ONLY}`).all(),
+    settings: db.select().from(settings).where(notInArray(settings.key, LOCAL_ONLY)).all(),
     presets: db.select().from(presets).all(),
   };
 }
@@ -123,8 +126,9 @@ export function importBackup(db: Db, backup: Backup, scheduler: Scheduler, now: 
     tx.delete(revlog).run();
     for (let i = 0; i < backup.revlog.length; i += 50) tx.insert(revlog).values(backup.revlog.slice(i, i + 50)).run();
     // Premium comes from the store, never from a file: keep this phone's own value.
-    tx.delete(settings).where(sql`${settings.key} != ${LOCAL_ONLY}`).run();
-    const imported = backup.settings.filter((s) => s.key !== LOCAL_ONLY);
+    // (The session in progress is dropped: it belonged to the replaced progress.)
+    tx.delete(settings).where(sql`${settings.key} != 'premium'`).run();
+    const imported = backup.settings.filter((s) => !LOCAL_ONLY.includes(s.key));
     if (imported.length) tx.insert(settings).values(imported).run();
     tx.delete(presets).run();
     if (backup.presets.length) tx.insert(presets).values(backup.presets).run();

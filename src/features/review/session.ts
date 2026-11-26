@@ -75,6 +75,15 @@ export function nextCard(s: Session, now: number): StudyCard | null {
   return null;
 }
 
+/**
+ * The card on screen. Once shown, a card stays until it is answered: a learning card that
+ * becomes due meanwhile waits its turn instead of replacing it under the user's eyes.
+ */
+export function cardToShow(s: Session, now: number, heldId: string | null): StudyCard | null {
+  const held = heldId ? (s.pending.find((c) => c.id === heldId) ?? s.learning.find((c) => c.id === heldId)) : undefined;
+  return held ?? nextCard(s, now);
+}
+
 /** Records an answer. `updated` is the card's new state from the scheduler. */
 export function applyAnswer(
   s: Session,

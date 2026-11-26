@@ -21,7 +21,7 @@ import { UnlockReminder } from '@/features/premium/UnlockReminder';
 import { CardBack, CardFront } from './CardContent';
 import { GradeButtons, ShowAnswerButton } from './GradeButtons';
 import { SessionSummary } from './SessionSummary';
-import { useReviewSession } from './useReviewSession';
+import { useReviewSession, type SessionMode } from './useReviewSession';
 
 function leave() {
   if (router.canGoBack()) router.back();
@@ -30,14 +30,18 @@ function leave() {
 
 export function ReviewScreen() {
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ minutes?: string; custom?: string }>();
+  const params = useLocalSearchParams<{ minutes?: string; custom?: string; replay?: string }>();
   const minutes = params.minutes ? Number(params.minutes) : undefined;
-  const custom = params.custom === '1';
-  const s = useReviewSession({ timerMinutes: minutes && minutes > 0 ? minutes : undefined, custom });
-  const { furigana } = useSettings();
+  const mode: SessionMode = params.replay === '1' ? 'replay' : params.custom === '1' ? 'custom' : 'today';
+  const custom = mode !== 'today';
+  const s = useReviewSession({ timerMinutes: minutes && minutes > 0 ? minutes : undefined, mode });
+  const { furigana, exampleFurigana } = useSettings();
   const updateSetting = useUpdateSetting();
-  const toggleFurigana = () => updateSetting('furigana', !furigana);
-  const { freeNewLeft } = useTodayCounts();
+  // The あ button acts on what is on screen: the word before the answer, the examples after.
+  const shownFurigana = s.revealed ? exampleFurigana : furigana;
+  const toggleFurigana = () => updateSetting(s.revealed ? 'exampleFurigana' : 'furigana', !shownFurigana);
+  const { freeNewLeft, seenToday } = useTodayCounts();
+  const onReplay = mode === 'today' && seenToday ? () => router.replace('/review?replay=1') : undefined;
   // Keyboard hints only where a keyboard is likely: the web version at desktop width.
   const { width } = useWindowDimensions();
   const showKeys = Platform.OS === 'web' && width >= 700;
@@ -58,7 +62,7 @@ export function ReviewScreen() {
   const moreLabel = unlock ? strings.premium.unlockShort(words.length) : undefined;
 
   const body = (() => {
-    if (s.finished && !s.stats.answers) return <NothingToStudy onMore={onMore} moreLabel={moreLabel} />;
+    if (s.finished && !s.stats.answers) return <NothingToStudy onMore={onMore} moreLabel={moreLabel} onReplay={onReplay} />;
     if (s.finished)
       return (
         <SessionSummary
@@ -68,6 +72,7 @@ export function ReviewScreen() {
           moreLabel={moreLabel}
           extra={custom ? undefined : <UnlockReminder />}
           onResume={s.resume}
+          onReplay={s.finished === 'done' ? onReplay : undefined}
           onDone={leave}
         />
       );
@@ -79,8 +84,6 @@ export function ReviewScreen() {
           onEnd={() => (s.canUndo ? s.end() : leave())}
           canUndo={s.canUndo}
           onUndo={s.undo}
-          furigana={furigana}
-          onToggleFurigana={toggleFurigana}
           progress={s.progress}
           remainingMs={s.remainingMs}
           paused={s.paused}
@@ -90,6 +93,10 @@ export function ReviewScreen() {
           <View style={[styles.practice, { backgroundColor: colors.surfaceMuted }]}>
             <AppText variant="caption" muted style={styles.practiceText}>{strings.review.practice}</AppText>
           </View>
+        ) : s.again ? (
+          <View style={[styles.practice, { backgroundColor: colors.surfaceMuted }]}>
+            <AppText variant="caption" style={[styles.practiceText, { color: colors.accent }]}>{strings.review.backAgain}</AppText>
+          </View>
         ) : null}
         {/* The card is a paper sheet. */}
         <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -98,7 +105,7 @@ export function ReviewScreen() {
           {s.revealed ? (
             <Animated.View key={`${card.id}-back`} entering={FadeIn.duration(180)} style={styles.flex}>
               <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-                <CardBack word={word} furigana={furigana} />
+                <CardBack word={word} furigana={exampleFurigana} />
               </ScrollView>
             </Animated.View>
           ) : (
@@ -107,6 +114,16 @@ export function ReviewScreen() {
               <CardFront word={word} direction={card.direction} furigana={furigana} />
             </Animated.View>
           )}
+          {/* Bottom right, under the thumb. */}
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={shownFurigana ? strings.review.furiganaOn : strings.review.furiganaOff}
+            accessibilityState={{ checked: shownFurigana }}
+            onPress={toggleFurigana}
+            hitSlop={6}
+            style={[styles.furiToggle, { borderColor: shownFurigana ? colors.accent : colors.border, backgroundColor: colors.surface }]}>
+            <AppText style={[styles.furiText, { color: shownFurigana ? colors.accent : colors.textMuted }]}>あ</AppText>
+          </Pressable>
         </View>
         <View style={styles.actions}>
           {s.revealed && s.labels ? (
@@ -137,14 +154,12 @@ type TopBarProps = {
   onEnd: () => void;
   canUndo: boolean;
   onUndo: () => void;
-  furigana: boolean;
-  onToggleFurigana: () => void;
   progress: { done: number; total: number };
   remainingMs: number | null;
   paused: boolean;
 };
 
-function TopBar({ onEnd, canUndo, onUndo, furigana, onToggleFurigana, progress, remainingMs, paused }: TopBarProps) {
+function TopBar({ onEnd, canUndo, onUndo, progress, remainingMs, paused }: TopBarProps) {
   const { colors } = useTheme();
   const pct = progress.total ? Math.min(100, (progress.done / progress.total) * 100) : 0;
   return (
@@ -172,14 +187,6 @@ function TopBar({ onEnd, canUndo, onUndo, furigana, onToggleFurigana, progress, 
       </View>
       <View style={[styles.side, styles.topRight]}>
         <IconButton icon="undo" label={strings.review.undo} onPress={onUndo} disabled={!canUndo} />
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel={furigana ? strings.review.furiganaOn : strings.review.furiganaOff}
-          accessibilityState={{ checked: furigana }}
-          onPress={onToggleFurigana}
-          style={[styles.furiToggle, { borderColor: furigana ? colors.accent : colors.border }]}>
-          <AppText style={[styles.furiText, { color: furigana ? colors.accent : colors.textMuted }]}>あ</AppText>
-        </Pressable>
       </View>
     </View>
   );
@@ -210,7 +217,7 @@ function Counters({ counts, current }: { counts: { new: number; learning: number
 }
 
 /** `onMore` is absent in a custom session: nothing matched the filters. */
-function NothingToStudy({ onMore, moreLabel }: { onMore?: () => void; moreLabel?: string }) {
+function NothingToStudy({ onMore, moreLabel, onReplay }: { onMore?: () => void; moreLabel?: string; onReplay?: () => void }) {
   return (
     <View style={styles.nothing}>
       <AppText variant="title" style={styles.centerText}>
@@ -219,6 +226,7 @@ function NothingToStudy({ onMore, moreLabel }: { onMore?: () => void; moreLabel?
       <AppText muted style={styles.centerText}>{onMore ? strings.review.nothingBody : strings.review.noMatchBody}</AppText>
       <View style={styles.nothingActions}>
         {onMore ? <Button label={moreLabel ?? strings.review.learnMore} onPress={onMore} /> : null}
+        {onReplay ? <Button label={strings.review.replayToday} variant="secondary" onPress={onReplay} /> : null}
         <Button label={onMore ? strings.review.back : strings.review.backToFilters} variant="secondary" onPress={leave} />
       </View>
     </View>
@@ -279,7 +287,7 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, borderWidth: 1, borderRadius: 28, overflow: 'hidden', marginTop: 14 },
   side: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   topRight: { justifyContent: 'flex-end', gap: 4 },
-  furiToggle: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  furiToggle: { position: 'absolute', right: 14, bottom: 14, width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   furiText: { fontSize: 17 },
   practice: { alignSelf: 'center', marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   practiceText: { fontWeight: '500' },
@@ -287,7 +295,8 @@ const styles = StyleSheet.create({
   countItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   countLabel: { fontSize: 13, fontVariant: ['tabular-nums'] },
-  scroll: { flexGrow: 1 },
+  // Room for the あ button over the end of the examples.
+  scroll: { flexGrow: 1, paddingBottom: 64 },
   actions: { gap: spacing.sm, paddingTop: 14 },
   keys: { textAlign: 'center' },
   nothing: { flex: 1, justifyContent: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg },

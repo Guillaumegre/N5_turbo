@@ -18,11 +18,13 @@ function formatDuration(ms: number): string {
 
 /** `onMore` is absent in custom sessions (no daily goal there). */
 type Props = { stats: SessionStats; reason: EndReason; onMore?: () => void; moreLabel?: string; onResume: () => void; onDone: () => void;
+  /** "Review today's cards": practice on everything answered today, without new words. */
+  onReplay?: () => void;
   /** Shown above the buttons (the one-time unlock reminder). */
   extra?: ReactNode;
 };
 
-export function SessionSummary({ stats, reason, onMore, moreLabel, onResume, onDone, extra }: Props) {
+export function SessionSummary({ stats, reason, onMore, moreLabel, onResume, onDone, onReplay, extra }: Props) {
   const { colors } = useTheme();
   const title = reason === 'done' ? (onMore ? strings.summary.goalDone : strings.summary.sessionDone) : reason === 'time' ? strings.summary.timeUp : strings.summary.ended;
   const perCard = stats.answers ? `${(stats.timeMs / stats.answers / 1000).toFixed(1)}s` : '–';
@@ -88,6 +90,7 @@ export function SessionSummary({ stats, reason, onMore, moreLabel, onResume, onD
         ) : onMore ? (
           <Button label={moreLabel ?? strings.summary.keepGoing} onPress={onMore} />
         ) : null}
+        {onReplay ? <Button label={strings.review.replayToday} variant="secondary" onPress={onReplay} /> : null}
         <Button label={strings.summary.done} variant="secondary" onPress={onDone} />
       </View>
     </ScrollView>

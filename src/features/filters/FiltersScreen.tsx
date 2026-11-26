@@ -40,6 +40,7 @@ const CARDS: { value: FilterCards; label: string }[] = [
   { value: 'due', label: t.cardsDue },
   { value: 'new', label: t.cardsNew },
   { value: 'learning', label: t.cardsLearning },
+  { value: 'seen', label: t.cardsSeen },
   { value: 'all', label: t.cardsAll },
 ];
 const LENGTHS: { value: SessionLength; label: string }[] = [

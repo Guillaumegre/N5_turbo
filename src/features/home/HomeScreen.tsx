@@ -6,6 +6,7 @@ import { streak } from '@/data/repo/cards';
 import { listPresets, type Preset } from '@/data/repo/presets';
 import { words } from '@/data/vocab';
 import { SPRINT_MINUTES } from '@/domain/filters';
+import { studyDayStart } from '@/domain/srs/time';
 import { FREE_WORDS } from '@/domain/premium';
 import { strings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -42,6 +43,8 @@ export function HomeScreen() {
   if (!settings.onboarded) return <Redirect href="/goal?first=1" />;
 
   const days = streak(db, now, config.dayStartHour);
+  // The app was closed in the middle of today's session: Start picks it up.
+  const resuming = settings.savedSession?.day === studyDayStart(now, config.dayStartHour);
   const total = counts.new + counts.learning + counts.due;
   // The free words are all started: nothing new to learn without premium.
   const unlock = counts.freeNewLeft === 0;
@@ -108,10 +111,21 @@ export function HomeScreen() {
             pressed && styles.pressed,
           ]}>
           <AppText style={[styles.startLabel, { color: total ? colors.onAccent : colors.onInk }]}>
-            {total ? strings.home.startReview : unlock ? p.unlockShort(words.length) : strings.review.learnMore}
+            {total ? (resuming ? strings.home.resumeReview : strings.home.startReview) : unlock ? p.unlockShort(words.length) : strings.review.learnMore}
           </AppText>
           <Icon name="chevronRight" size={20} color={total ? colors.onAccent : colors.onInk} />
         </Pressable>
+        {/* All done: go over today's cards again without adding new words. */}
+        {!total && counts.seenToday ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/review?replay=1')}
+            hitSlop={6}
+            style={({ pressed }) => [styles.replay, pressed && styles.pressed]}>
+            <AppText style={[styles.replayLabel, { color: colors.onInkSoft }]}>{strings.home.replayToday(counts.seenToday)}</AppText>
+            <Icon name="chevronRight" size={15} color={colors.onInkSoft} />
+          </Pressable>
+        ) : null}
       </View>
 
       <GoalCard db={db} deadline={settings.goalDeadline} newPerDay={counts.newPerDay} />
@@ -207,6 +221,8 @@ const styles = StyleSheet.create({
   counter: { fontSize: 14, fontVariant: ['tabular-nums'] },
   start: { minHeight: 64, borderRadius: 18, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   startLabel: { fontSize: 17, fontWeight: '500', letterSpacing: -0.2 },
+  replay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 36, marginTop: -8 },
+  replayLabel: { fontSize: 14 },
   custom: { gap: 10 },
   free: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 8, marginTop: -8 },
   freeText: { flex: 1, fontSize: 13.5 },

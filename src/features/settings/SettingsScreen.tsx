@@ -109,6 +109,14 @@ export function SettingsScreen() {
           value={settings.furigana}
           onChange={(v) => update('furigana', v)}
         />
+        <Divider />
+        <SwitchRow
+          glyph="例"
+          label={strings.settings.exampleFurigana}
+          sub={strings.settings.exampleFuriganaSub}
+          value={settings.exampleFurigana}
+          onChange={(v) => update('exampleFurigana', v)}
+        />
       </Section>
 
       <Section title={strings.settings.appearance}>

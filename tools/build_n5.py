@@ -430,8 +430,19 @@ def choose_examples(word: Word, index, jpn, eng, sf: SentenceFurigana, known: se
         pre.append((0 if h.good else 1, abs(len(ja) - 12), not written(ja), h))
     pre.sort(key=lambda x: x[:3])
 
-    scored = []
-    for _, _, _, h in pre[:80]:
+    word_forms = kanji_forms | kana_forms
+    conjugates = word.pos in ("verb", "i-adj")
+    # Kanji words must appear in kanji: the kana form also matches auxiliaries (長くなりだす).
+    dict_forms = kanji_forms if has_kanji(word.display) else word_forms
+
+    def dictionary_form(morphs) -> bool:
+        """The word appears as written in the dictionary (ある, not あります / ありません)."""
+        return any(
+            pos[0] in ("動詞", "形容詞") and surface == dform and surface in dict_forms
+            for surface, _, dform, nform, pos in morphs
+        )
+
+    def score_hit(h: IndexHit):
         ja, en = jpn[h.jpn], eng[h.eng]
         morphs = sf.morphemes(ja)
         unknown = 0
@@ -446,14 +457,14 @@ def choose_examples(word: Word, index, jpn, eng, sf: SentenceFurigana, known: se
                 continue
             unknown += 1
         if unknown > 2:
-            continue
+            return None
         force = {word.bare: word.reading.strip(TILDES)} if h.reading and has_kanji(word.bare) else None
         segs = sf.segments(ja, force)
         uses_digits = s not in ja and written(ja)
         if kr and not uses_digits and kr not in reading_of(segs):
-            continue  # Sudachi reads the word differently (一日: いちにち vs ついたち)
+            return None  # Sudachi reads the word differently (一日: いちにち vs ついたち)
         if uses_digits and h.reading is None and word.bare in AMBIGUOUS_DATES:
-            continue  # 1日 could be いちにち or ついたち: only trust sentences the index annotates
+            return None  # 1日 could be いちにち or ついたち: only trust sentences the index annotates
         rare_kanji = sum(1 for c in ja if has_kanji(c) and c not in n5_kanji)
         digits = 0 if uses_digits else sum(1 for c in ja if c.isdigit())
         score = (
@@ -465,11 +476,23 @@ def choose_examples(word: Word, index, jpn, eng, sf: SentenceFurigana, known: se
             + (0 if h.good else 1)
             + (0 if written(ja) else 3)
         )
-        scored.append((score, h, segs, en))
+        return (score, h, segs, en, conjugates and dictionary_form(morphs))
+
+    scored = [x for x in map(score_hit, (p[3] for p in pre[:80])) if x]
     scored.sort(key=lambda x: x[0])
 
+    # Verbs and い-adjectives: the first example shows the dictionary form (ある), so polite
+    # sentences (あります) never come alone. Look further down the list when needed.
+    if conjugates and not any(x[4] for x in scored):
+        extra = [x for x in map(score_hit, (p[3] for p in pre[80:300])) if x and x[4]]
+        if extra:
+            scored.append(min(extra, key=lambda x: x[0]))
+    first = next((x for x in scored if x[4]), None)
+    if first:
+        scored = [first] + [x for x in scored if x is not first]
+
     picked, seen_en, seen_ja = [], set(), set()
-    for score, h, segs, en in scored:
+    for score, h, segs, en, _ in scored:
         key_en = en.lower().strip(" .!?")
         ja = text_of(segs)
         if key_en in seen_en or ja in seen_ja:

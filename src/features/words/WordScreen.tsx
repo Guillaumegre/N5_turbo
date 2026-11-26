@@ -20,7 +20,7 @@ export function WordScreen() {
   'use no memo'; // reads the database: see DataProvider
   const { colors } = useTheme();
   const { db, now } = useData();
-  const { furigana } = useSettings();
+  const { exampleFurigana } = useSettings();
   const { id } = useLocalSearchParams<{ id: string }>();
   const word = wordById.get(id ?? '');
   if (!word) return <Screen title={t.title}><AppText muted>{t.empty}</AppText></Screen>;
@@ -38,7 +38,7 @@ export function WordScreen() {
   return (
     <Screen title={word.kanji}>
       <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <CardBack word={word} furigana={furigana} />
+        <CardBack word={word} furigana={exampleFurigana} />
       </View>
       <Section title={t.progress}>
         {DIRECTIONS.map((d, i) => {

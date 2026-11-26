@@ -17,7 +17,7 @@ export type PosGroup = 'noun' | 'verb' | 'i-adj' | 'na-adj' | 'adverb' | 'other'
 export const POS_GROUPS: PosGroup[] = ['noun', 'verb', 'i-adj', 'na-adj', 'adverb', 'other'];
 
 export type FilterDirection = 'recognition' | 'production' | 'random';
-export type FilterCards = 'due' | 'new' | 'learning' | 'all';
+export type FilterCards = 'due' | 'new' | 'learning' | 'seen' | 'all';
 export type SessionLength = 'all' | 10 | 20 | 50 | 'sprint';
 
 export type Filter = {
@@ -97,7 +97,7 @@ export function customQueueSize(q: CustomQueue): number {
   return q.learning.length + q.review.length + q.fresh.length + q.practice.length;
 }
 
-function shuffle<T>(items: T[], random: () => number): T[] {
+export function shuffle<T>(items: T[], random: () => number): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -134,6 +134,8 @@ export function buildCustomQueue(
         return c.status === 'new' && !locked(c);
       case 'learning':
         return c.status === 'learning' || c.status === 'relearning';
+      case 'seen':
+        return c.status !== 'new';
       case 'all':
         return true;
     }

@@ -8,6 +8,7 @@ import type { Db } from './db/client';
 import { openDb } from './db/open';
 import { seedCards } from './repo/cards';
 import { getAllSettings, setSetting, type Settings } from './repo/settings';
+import { cardsSeenToday } from './custom';
 import { buildTodayQueue } from './today';
 import { words } from './vocab';
 
@@ -99,7 +100,8 @@ export function useTodayCounts() {
   const { db, config, revision, now } = useData();
   return useMemo(() => {
     const { queue, newPerDay, started, freeNewLeft } = buildTodayQueue(db, config, now);
-    return { ...queueCounts(queue), newPerDay, started, totalWords: words.length, freeNewLeft };
+    const seenToday = cardsSeenToday(db, config, now);
+    return { ...queueCounts(queue), newPerDay, started, totalWords: words.length, freeNewLeft, seenToday };
     // `revision` changes after every write, which is what invalidates this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, config, revision, now]);

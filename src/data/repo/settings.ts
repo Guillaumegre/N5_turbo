@@ -27,7 +27,17 @@ export type Settings = {
   premium: boolean;
   /** The one-time "unlock the full version" reminder was shown. */
   unlockReminderShown: boolean;
+  /** Furigana over example sentences, apart from the word's own (the word is what is tested). */
+  exampleFurigana: boolean;
+  /**
+   * Today's review session in progress, so it survives the system closing the app: the answers
+   * given (stats, undo) and the "learn more" allowance. Never exported in a backup.
+   */
+  savedSession: SavedSession | null;
 };
+
+/** `answers` are the session's AnswerRecords (features/review/session). */
+export type SavedSession = { day: number; extraNew: number; answers: unknown[] };
 
 export const DEFAULT_SETTINGS: Settings = {
   furigana: true,
@@ -41,6 +51,8 @@ export const DEFAULT_SETTINGS: Settings = {
   customFilter: DEFAULT_FILTER,
   premium: false,
   unlockReminderShown: false,
+  exampleFurigana: true,
+  savedSession: null,
 };
 
 export function getSetting<K extends keyof Settings>(db: Db, key: K): Settings[K] {

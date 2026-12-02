@@ -220,6 +220,11 @@ export function reviewLog(db: Db, since: number): LogEntry[] {
     .all();
 }
 
+/** How many answers were given in all (undone answers excluded). */
+export function totalAnswers(db: Db): number {
+  return db.get<{ n: number }>(sql`SELECT COUNT(*) AS n FROM revlog WHERE deleted = 0`)?.n ?? 0;
+}
+
 /** How many answers a card has had (undone answers excluded). */
 export function answerCount(db: Db, cardId: string): number {
   return (

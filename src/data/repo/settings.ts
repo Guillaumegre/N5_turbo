@@ -34,7 +34,16 @@ export type Settings = {
    * given (stats, undo) and the "learn more" allowance. Never exported in a backup.
    */
   savedSession: SavedSession | null;
+  /** Daily study reminder (a local notification). Kept on this phone: permission is per device. */
+  reminder: Reminder;
+  /**
+   * The iCloud backup was looked at on this phone (restored, declined or found older). Until
+   * then a fresh install never overwrites a bigger backup in iCloud. Kept on this phone.
+   */
+  cloudChecked: boolean;
 };
+
+export type Reminder = { enabled: boolean; hour: number; minute: number };
 
 /** `answers` are the session's AnswerRecords (features/review/session). */
 export type SavedSession = { day: number; extraNew: number; answers: unknown[] };
@@ -53,6 +62,8 @@ export const DEFAULT_SETTINGS: Settings = {
   unlockReminderShown: false,
   exampleFurigana: true,
   savedSession: null,
+  reminder: { enabled: false, hour: 19, minute: 0 },
+  cloudChecked: false,
 };
 
 export function getSetting<K extends keyof Settings>(db: Db, key: K): Settings[K] {

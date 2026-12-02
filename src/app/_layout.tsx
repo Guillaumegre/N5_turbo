@@ -5,7 +5,9 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DataProvider, useSettings } from '@/data/DataProvider';
+import { useCloudBackup } from '@/features/backup/useCloudBackup';
 import { usePremiumSync } from '@/features/premium/usePremiumSync';
+import { useReminderSync } from '@/features/reminders/useReminderSync';
 import { AppThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 // The splash stays up until the database is open and seeded (DataProvider renders nothing before).
@@ -25,6 +27,8 @@ export default function RootLayout() {
 function ThemedApp() {
   const { theme, fontScale } = useSettings();
   usePremiumSync();
+  useReminderSync();
+  useCloudBackup();
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
   }, []);

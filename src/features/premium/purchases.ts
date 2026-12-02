@@ -67,6 +67,19 @@ export async function buy(offer: Offer): Promise<BuyResult> {
   }
 }
 
+/**
+ * Quietly asks the store for this account's purchases (no sign-in prompt), after the progress
+ * came back from iCloud on a new install. True when premium was bought.
+ */
+export async function syncPurchases(): Promise<boolean> {
+  if (!configure()) return false;
+  try {
+    return isActive((await Purchases.syncPurchasesForResult()).customerInfo);
+  } catch {
+    return false;
+  }
+}
+
 /** Restore purchases (from a button only): true when the store says premium was bought with this account. */
 export async function restore(): Promise<boolean> {
   if (!configure()) return false;

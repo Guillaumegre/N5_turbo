@@ -20,3 +20,7 @@ export async function buy(_offer: Offer): Promise<BuyResult> {
 export async function restore(): Promise<boolean> {
   return false;
 }
+
+export async function syncPurchases(): Promise<boolean> {
+  return false;
+}

@@ -34,10 +34,13 @@ export type Backup = {
 export class BackupError extends Error {}
 
 /**
- * Kept on the phone: the premium flag (a backup file must not unlock premium) and the session
- * in progress (it belongs to this phone's progress).
+ * Kept on the phone: the premium flag (a backup file must not unlock premium), the session in
+ * progress (it belongs to this phone's progress), the reminder (notification permission is per
+ * device) and the iCloud check.
  */
-const LOCAL_ONLY = ['premium', 'savedSession'];
+const LOCAL_ONLY = ['premium', 'savedSession', 'reminder', 'cloudChecked'];
+/** Settings an import leaves as they are (the session in progress goes with the old progress). */
+const KEPT_ON_IMPORT = ['premium', 'reminder', 'cloudChecked'];
 
 export function exportBackup(db: Db, now: number): Backup {
   return {
@@ -125,9 +128,9 @@ export function importBackup(db: Db, backup: Backup, scheduler: Scheduler, now: 
     }
     tx.delete(revlog).run();
     for (let i = 0; i < backup.revlog.length; i += 50) tx.insert(revlog).values(backup.revlog.slice(i, i + 50)).run();
-    // Premium comes from the store, never from a file: keep this phone's own value.
-    // (The session in progress is dropped: it belonged to the replaced progress.)
-    tx.delete(settings).where(sql`${settings.key} != 'premium'`).run();
+    // Premium comes from the store, never from a file: keep this phone's own value (and its
+    // reminder). The session in progress is dropped: it belonged to the replaced progress.
+    tx.delete(settings).where(notInArray(settings.key, KEPT_ON_IMPORT)).run();
     const imported = backup.settings.filter((s) => !LOCAL_ONLY.includes(s.key));
     if (imported.length) tx.insert(settings).values(imported).run();
     tx.delete(presets).run();

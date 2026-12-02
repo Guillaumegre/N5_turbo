@@ -13,14 +13,21 @@ import { confirm, notify } from '@/ui/dialogs';
 import { Screen } from '@/ui/Screen';
 
 import { BackupError, backupFileName, exportBackup, importBackup, parseBackup } from '@/data/backup';
+import { cloudAvailable, cloudInfo, cloudSupported, restoreFromCloud, saveToCloud } from '@/data/cloud';
 import { words } from '@/data/vocab';
 import { FREE_WORDS } from '@/domain/premium';
+import { formatTime } from '@/domain/reminders';
 import { SITE } from '@/features/about/AboutScreen';
 import { runRestore } from '@/features/premium/actions';
+import { syncPurchases } from '@/features/premium/purchases';
+import { allowNotifications } from '@/features/reminders/notifications';
+import { ReminderTimeRow } from '@/features/reminders/ReminderTimeRow';
 
 import { pickBackupFile, saveBackupFile } from './backupFile';
 
 const p = strings.premium;
+const r = strings.reminders;
+const c = strings.cloud;
 
 const THEMES: { value: Settings['theme']; label: string }[] = [
   { value: 'light', label: strings.settings.light },
@@ -62,6 +69,33 @@ export function SettingsScreen() {
     const summary = importBackup(db, backup, scheduler, Date.now());
     notifyChanged();
     notify(strings.backup.doneTitle, strings.backup.doneBody(summary.cards));
+  };
+
+  const onReminder = async (on: boolean) => {
+    if (on && !(await allowNotifications().catch(() => false))) {
+      if (await confirm(r.deniedTitle, r.deniedBody, r.openSettings)) Linking.openSettings().catch(() => {});
+      return;
+    }
+    update('reminder', { ...settings.reminder, enabled: on });
+  };
+
+  // Re-read on every render: the iCloud copy changes when the app goes to the background.
+  const info = cloudInfo();
+  const onCloudSave = async () => {
+    const saved = await saveToCloud(db, Date.now()).catch(() => null);
+    notifyChanged();
+    if (saved) notify(c.savedTitle, c.savedBody);
+    else notify(c.nothingTitle, c.nothingBody);
+  };
+  const onCloudRestore = async () => {
+    if (!info) return;
+    const body = strings.backup.confirmBody(formatShortDate(info.savedAt), info.studied, info.answers);
+    if (!(await confirm(strings.backup.confirmTitle, body, c.restore))) return;
+    const summary = await restoreFromCloud(db, scheduler).catch(() => null);
+    notifyChanged();
+    if (!summary) return notify(c.failTitle, c.failBody);
+    notify(strings.backup.doneTitle, strings.backup.doneBody(summary.cards));
+    if (await syncPurchases()) update('premium', true);
   };
 
   const doReset = () => {
@@ -119,6 +153,24 @@ export function SettingsScreen() {
         />
       </Section>
 
+      {Platform.OS === 'web' ? null : (
+        <Section title={r.section}>
+          <SwitchRow
+            glyph="鈴"
+            label={r.daily}
+            sub={settings.reminder.enabled ? r.dailySub(formatTime(settings.reminder)) : r.offSub}
+            value={settings.reminder.enabled}
+            onChange={onReminder}
+          />
+          {settings.reminder.enabled ? (
+            <>
+              <Divider />
+              <ReminderTimeRow value={settings.reminder} onChange={(v) => update('reminder', { ...settings.reminder, ...v })} />
+            </>
+          ) : null}
+        </Section>
+      )}
+
       <Section title={strings.settings.appearance}>
         <Chips options={THEMES} value={settings.theme} onChange={(v) => update('theme', v)} />
       </Section>
@@ -140,6 +192,28 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={strings.backup.section}>
+        {cloudSupported ? (
+          <>
+            <Row
+              glyph="雲"
+              label={c.icloud}
+              sub={!cloudAvailable() ? c.signInSub : info ? c.savedSub(formatShortDate(info.savedAt), info.studied) : c.autoSub}
+              onPress={cloudAvailable() ? onCloudSave : undefined}
+            />
+            <Divider />
+            {info ? (
+              <>
+                <Row glyph="復" label={c.restoreRow} sub={c.restoreSub} onPress={onCloudRestore} />
+                <Divider />
+              </>
+            ) : null}
+          </>
+        ) : Platform.OS === 'android' ? (
+          <>
+            <Row glyph="雲" label={c.android} sub={c.androidSub} />
+            <Divider />
+          </>
+        ) : null}
         <Row glyph="出" label={strings.backup.export} sub={strings.backup.exportSub} onPress={onExport} />
         <Divider />
         <Row glyph="入" label={strings.backup.import} sub={strings.backup.importSub} onPress={onImport} />
@@ -153,7 +227,9 @@ export function SettingsScreen() {
         <Row glyph="助" label={strings.settings.support} sub={strings.settings.supportSub} onPress={() => Linking.openURL(`${SITE}/support.html`).catch(() => {})} />
       </Section>
 
-      <AppText variant="caption" faint style={styles.hint}>{strings.settings.hint}</AppText>
+      <AppText variant="caption" faint style={styles.hint}>
+        {cloudAvailable() ? strings.settings.hintIcloud : Platform.OS === 'android' ? strings.settings.hintAndroid : strings.settings.hint}
+      </AppText>
 
       <Pressable accessibilityRole="button" onPress={onReset} style={({ pressed }) => [styles.reset, pressed && styles.pressed]}>
         <AppText style={[styles.resetText, { color: colors.accent }]}>{strings.settings.reset}</AppText>

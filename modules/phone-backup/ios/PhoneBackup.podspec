@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
-  s.name           = 'CloudBackup'
+  s.name           = 'PhoneBackup'
   s.version        = '1.0.0'
-  s.summary        = 'Keeps a copy of the study progress in iCloud key-value storage.'
+  s.summary        = 'Keeps a copy of the study progress in the iPhone Keychain.'
   s.description    = s.summary
   s.license        = 'MIT'
   s.author         = 'N5 Turbo'

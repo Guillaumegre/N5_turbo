@@ -13,7 +13,7 @@ import { confirm, notify } from '@/ui/dialogs';
 import { Screen } from '@/ui/Screen';
 
 import { BackupError, backupFileName, exportBackup, importBackup, parseBackup } from '@/data/backup';
-import { cloudAvailable, cloudInfo, cloudSupported, restoreFromCloud, saveToCloud } from '@/data/cloud';
+import { clearPhoneBackup, phoneBackupInfo, phoneBackupSupported, restoreFromPhone, saveToPhone } from '@/data/phoneBackup';
 import { words } from '@/data/vocab';
 import { FREE_WORDS } from '@/domain/premium';
 import { formatTime } from '@/domain/reminders';
@@ -27,7 +27,7 @@ import { pickBackupFile, saveBackupFile } from './backupFile';
 
 const p = strings.premium;
 const r = strings.reminders;
-const c = strings.cloud;
+const b = strings.phoneBackup;
 
 const THEMES: { value: Settings['theme']; label: string }[] = [
   { value: 'light', label: strings.settings.light },
@@ -79,27 +79,32 @@ export function SettingsScreen() {
     update('reminder', { ...settings.reminder, enabled: on });
   };
 
-  // Re-read on every render: the iCloud copy changes when the app goes to the background.
-  const info = cloudInfo();
-  const onCloudSave = async () => {
-    const saved = await saveToCloud(db, Date.now()).catch(() => null);
-    notifyChanged();
-    if (saved) notify(c.savedTitle, c.savedBody);
-    else notify(c.nothingTitle, c.nothingBody);
+  // Re-read on every render: the copy changes when the app goes to the background.
+  const info = phoneBackupInfo();
+  const onPhoneSave = async () => {
+    try {
+      const saved = await saveToPhone(db, Date.now());
+      notifyChanged();
+      if (saved) notify(b.savedTitle, b.savedBody);
+      else notify(b.nothingTitle, b.nothingBody);
+    } catch {
+      notify(b.saveFailTitle, b.saveFailBody);
+    }
   };
-  const onCloudRestore = async () => {
+  const onPhoneRestore = async () => {
     if (!info) return;
     const body = strings.backup.confirmBody(formatShortDate(info.savedAt), info.studied, info.answers);
-    if (!(await confirm(strings.backup.confirmTitle, body, c.restore))) return;
-    const summary = await restoreFromCloud(db, scheduler).catch(() => null);
+    if (!(await confirm(strings.backup.confirmTitle, body, b.restore))) return;
+    const summary = await restoreFromPhone(db, scheduler).catch(() => null);
     notifyChanged();
-    if (!summary) return notify(c.failTitle, c.failBody);
+    if (!summary) return notify(b.failTitle, b.failBody);
     notify(strings.backup.doneTitle, strings.backup.doneBody(summary.cards));
     if (await syncPurchases()) update('premium', true);
   };
 
   const doReset = () => {
     resetProgress(db, scheduler, Date.now());
+    clearPhoneBackup();
     notifyChanged();
   };
   const onReset = () => {
@@ -192,25 +197,25 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={strings.backup.section}>
-        {cloudSupported ? (
+        {phoneBackupSupported ? (
           <>
             <Row
               glyph="雲"
-              label={c.icloud}
-              sub={!cloudAvailable() ? c.signInSub : info ? c.savedSub(formatShortDate(info.savedAt), info.studied) : c.autoSub}
-              onPress={cloudAvailable() ? onCloudSave : undefined}
+              label={b.title}
+              sub={info ? b.savedSub(formatShortDate(info.savedAt), info.studied) : b.autoSub}
+              onPress={onPhoneSave}
             />
             <Divider />
             {info ? (
               <>
-                <Row glyph="復" label={c.restoreRow} sub={c.restoreSub} onPress={onCloudRestore} />
+                <Row glyph="復" label={b.restoreRow} sub={b.restoreSub} onPress={onPhoneRestore} />
                 <Divider />
               </>
             ) : null}
           </>
         ) : Platform.OS === 'android' ? (
           <>
-            <Row glyph="雲" label={c.android} sub={c.androidSub} />
+            <Row glyph="雲" label={b.android} sub={b.androidSub} />
             <Divider />
           </>
         ) : null}
@@ -228,7 +233,7 @@ export function SettingsScreen() {
       </Section>
 
       <AppText variant="caption" faint style={styles.hint}>
-        {cloudAvailable() ? strings.settings.hintIcloud : Platform.OS === 'android' ? strings.settings.hintAndroid : strings.settings.hint}
+        {Platform.OS === 'android' ? strings.settings.hintAndroid : strings.settings.hint}
       </AppText>
 
       <Pressable accessibilityRole="button" onPress={onReset} style={({ pressed }) => [styles.reset, pressed && styles.pressed]}>

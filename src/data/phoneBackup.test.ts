@@ -3,8 +3,8 @@ import { DEFAULT_CONFIG } from '@/domain/srs/types';
 import { formatTime, reminderTimes } from '@/domain/reminders';
 
 import { exportBackup, importBackup } from './backup';
-import { cloudPayload, maySave, shouldOfferRestore } from './cloud';
 import { createTestDb } from './db/testDb';
+import { backupPayload, maySave, shouldOfferRestore } from './phoneBackup';
 import { answerCard, cardId, seedCards, totalAnswers } from './repo/cards';
 import { getSetting, setSetting } from './repo/settings';
 import { words } from './vocab';
@@ -24,7 +24,7 @@ async function dbWithAnswers(count: number) {
 
 const info = (answers: number) => ({ savedAt: NOW, answers, studied: answers });
 
-describe('iCloud backup rules', () => {
+describe('automatic backup rules', () => {
   it('offers the restore on a fresh install with less progress', () => {
     expect(shouldOfferRestore(info(300), 0, false)).toBe(true);
     expect(shouldOfferRestore(info(300), 12, false)).toBe(true);
@@ -44,9 +44,9 @@ describe('iCloud backup rules', () => {
   it('keeps the most recent answers when trimmed', async () => {
     const db = await dbWithAnswers(6);
     const backup = exportBackup(db, NOW);
-    expect(cloudPayload(backup).revlog).toHaveLength(6);
-    const trimmed = cloudPayload(backup, 2);
-    expect(trimmed.revlog.map((r) => r.id)).toEqual(cloudPayload(backup).revlog.slice(-2).map((r) => r.id));
+    expect(backupPayload(backup).revlog).toHaveLength(6);
+    const trimmed = backupPayload(backup, 2);
+    expect(trimmed.revlog.map((r) => r.id)).toEqual(backupPayload(backup).revlog.slice(-2).map((r) => r.id));
     expect(trimmed.cards).toHaveLength(backup.cards.length);
   });
 

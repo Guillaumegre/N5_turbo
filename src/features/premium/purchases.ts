@@ -69,7 +69,7 @@ export async function buy(offer: Offer): Promise<BuyResult> {
 
 /**
  * Quietly asks the store for this account's purchases (no sign-in prompt), after the progress
- * came back from iCloud on a new install. True when premium was bought.
+ * came back on a new install. True when premium was bought.
  */
 export async function syncPurchases(): Promise<boolean> {
   if (!configure()) return false;

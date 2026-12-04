@@ -37,10 +37,10 @@ export type Settings = {
   /** Daily study reminder (a local notification). Kept on this phone: permission is per device. */
   reminder: Reminder;
   /**
-   * The iCloud backup was looked at on this phone (restored, declined or found older). Until
-   * then a fresh install never overwrites a bigger backup in iCloud. Kept on this phone.
+   * The automatic backup was looked at on this phone (restored, declined or found older). Until
+   * then a fresh install never overwrites a bigger backup. Kept on this phone.
    */
-  cloudChecked: boolean;
+  backupChecked: boolean;
 };
 
 export type Reminder = { enabled: boolean; hour: number; minute: number };
@@ -63,7 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   exampleFurigana: true,
   savedSession: null,
   reminder: { enabled: false, hour: 19, minute: 0 },
-  cloudChecked: false,
+  backupChecked: false,
 };
 
 export function getSetting<K extends keyof Settings>(db: Db, key: K): Settings[K] {

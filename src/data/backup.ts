@@ -36,11 +36,11 @@ export class BackupError extends Error {}
 /**
  * Kept on the phone: the premium flag (a backup file must not unlock premium), the session in
  * progress (it belongs to this phone's progress), the reminder (notification permission is per
- * device) and the iCloud check.
+ * device) and the automatic backup check.
  */
-const LOCAL_ONLY = ['premium', 'savedSession', 'reminder', 'cloudChecked'];
+const LOCAL_ONLY = ['premium', 'savedSession', 'reminder', 'backupChecked'];
 /** Settings an import leaves as they are (the session in progress goes with the old progress). */
-const KEPT_ON_IMPORT = ['premium', 'reminder', 'cloudChecked'];
+const KEPT_ON_IMPORT = ['premium', 'reminder', 'backupChecked'];
 
 export function exportBackup(db: Db, now: number): Backup {
   return {

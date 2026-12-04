@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DataProvider, useSettings } from '@/data/DataProvider';
-import { useCloudBackup } from '@/features/backup/useCloudBackup';
+import { usePhoneBackup } from '@/features/backup/usePhoneBackup';
 import { usePremiumSync } from '@/features/premium/usePremiumSync';
 import { useReminderSync } from '@/features/reminders/useReminderSync';
 import { AppThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -28,7 +28,7 @@ function ThemedApp() {
   const { theme, fontScale } = useSettings();
   usePremiumSync();
   useReminderSync();
-  useCloudBackup();
+  usePhoneBackup();
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
